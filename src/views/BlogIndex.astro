@@ -2,7 +2,8 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PostList from '@/components/blog/PostList.astro';
 import Icon from '@/components/Icon.astro';
-import { getPosts } from '@/lib/blog';
+import { getPosts, postUrl } from '@/lib/blog';
+import { blogSchema, breadcrumbSchema } from '@/lib/schema';
 import { profile } from '@/data/profile';
 import { useTranslations, localizePath, type Lang } from '@/i18n/ui';
 
@@ -12,6 +13,26 @@ interface Props {
 const { lang } = Astro.props;
 const t = useTranslations(lang);
 const posts = await getPosts(lang);
+const blogUrl = localizePath('/blog/', lang);
+const jsonLd = [
+  blogSchema(Astro.site!, {
+    name: `${t('blog.title')} — ${profile.name}`,
+    description: t('blog.description'),
+    url: blogUrl,
+    lang,
+    posts: posts.map((p) => ({
+      title: p.data.title,
+      description: p.data.description,
+      url: postUrl(p),
+      datePublished: p.data.pubDate,
+      dateModified: p.data.updatedDate,
+    })),
+  }),
+  breadcrumbSchema(Astro.site!, [
+    { name: profile.name, url: localizePath('/', lang) },
+    { name: t('blog.title'), url: blogUrl },
+  ]),
+];
 ---
 
 <BaseLayout
@@ -19,6 +40,7 @@ const posts = await getPosts(lang);
   description={t('blog.description')}
   lang={lang}
   alternates={{ en: '/blog/', pt: '/pt/blog/' }}
+  jsonLd={jsonLd}
 >
   <section class="py-16 sm:py-24">
     <div class="shell max-w-4xl">

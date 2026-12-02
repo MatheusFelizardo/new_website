@@ -4,6 +4,7 @@ import { htmlLang, ogLocale, defaultLang, type Lang } from '@/i18n/ui';
 import { profile } from '@/data/profile';
 import defaultOg from '@/assets/profile.webp';
 import { getImage } from 'astro:assets';
+import { personSchema, serializeSchema, websiteSchema } from '@/lib/schema';
 
 export interface SeoProps {
   title: string;
@@ -37,7 +38,11 @@ const og = await getImage({ src: image, width: 1200, format: 'jpg' });
 const ogUrl = new URL(og.src, Astro.site);
 const alternateEntries = Object.entries(alternates) as [Lang, string][];
 const xDefault = alternates[defaultLang];
-const schemas = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
+const site = Astro.site ?? new URL(Astro.url.origin);
+const avatar = await getImage({ src: defaultOg, width: 512, height: 512, format: 'jpg' });
+const pageSchemas = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
+// Site-wide nodes first, so page schemas can reference them by @id
+const schemas = [personSchema(site, new URL(avatar.src, site).toString()), websiteSchema(site), ...pageSchemas];
 ---
 
 <meta charset="utf-8" />
@@ -86,7 +91,7 @@ const schemas = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
 <meta name="twitter:description" content={description} />
 <meta name="twitter:image" content={ogUrl} />
 
-{schemas.map((s) => <script type="application/ld+json" set:html={JSON.stringify(s)} />)}
+{schemas.map((s) => <script type="application/ld+json" set:html={serializeSchema(s)} />)}
 
 <!-- Apply theme before first paint to avoid a flash -->
 <script is:inline>
