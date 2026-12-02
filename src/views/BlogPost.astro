@@ -5,7 +5,10 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import Icon from '@/components/Icon.astro';
 import { getTranslation, postLang, postUrl, readingTime, type Post } from '@/lib/blog';
 import { profile } from '@/data/profile';
-import { formatDate, htmlLang, localizePath, useTranslations } from '@/i18n/ui';
+import { blogPostingSchema, breadcrumbSchema } from '@/lib/schema';
+import { getImage } from 'astro:assets';
+import defaultImage from '@/assets/profile.webp';
+import { formatDate, localizePath, useTranslations } from '@/i18n/ui';
 
 interface Props {
   post: Post;
@@ -24,18 +27,27 @@ const alternates = {
 // Without a translation, the language switch falls back to the other blog index
 const langLinks = { en: '/blog/', pt: '/pt/blog/', ...alternates };
 
-const articleSchema = {
-  '@context': 'https://schema.org',
-  '@type': 'BlogPosting',
-  headline: title,
-  description,
-  datePublished: pubDate.toISOString(),
-  dateModified: (updatedDate ?? pubDate).toISOString(),
-  inLanguage: htmlLang[lang],
-  author: { '@type': 'Person', name: profile.name, url: Astro.site?.toString() },
-  mainEntityOfPage: new URL(postUrl(post), Astro.site).toString(),
-  keywords: tags.join(', '),
-};
+const blogUrl = localizePath('/blog/', lang);
+const schemaImage = await getImage({ src: cover ?? defaultImage, width: 1200, format: 'jpg' });
+const jsonLd = [
+  blogPostingSchema(Astro.site!, {
+    title,
+    description,
+    url: postUrl(post),
+    datePublished: pubDate,
+    dateModified: updatedDate,
+    lang,
+    blogUrl,
+    image: new URL(schemaImage.src, Astro.site).toString(),
+    tags,
+    wordCount: (post.body ?? '').split(/\s+/).filter(Boolean).length,
+  }),
+  breadcrumbSchema(Astro.site!, [
+    { name: profile.name, url: localizePath('/', lang) },
+    { name: t('blog.title'), url: blogUrl },
+    { name: title, url: postUrl(post) },
+  ]),
+];
 ---
 
 <BaseLayout
@@ -48,7 +60,7 @@ const articleSchema = {
   type="article"
   publishedTime={pubDate}
   modifiedTime={updatedDate}
-  jsonLd={articleSchema}
+  jsonLd={jsonLd}
 >
   <article class="shell max-w-4xl pt-10 pb-20 sm:pt-16">
     <a class="link-arrow text-sm" data-back href={localizePath('/blog/', lang)}><Icon name="arrowLeft" size={16} /> {t('blog.back')}</a>
